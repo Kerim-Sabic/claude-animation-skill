@@ -192,3 +192,105 @@ Two or three videos side by side with a label bar on top, each scaled to the sam
 the shortest, 30 fps, H.264 CRF 18. Every panel's audio becomes its own audio track (players switch tracks; in VLC:
 Audio > Audio Track). Typical: `REFERENCE=ref.mp4 BEFORE=prev.mp4 NOW=now.mp4` (3 × 720), or
 `REFERENCE=ref.mp4 NOW=now.mp4 --panel-w 1080` (full size).
+
+---
+
+# Finished-film checks
+
+These read a whole finished film (or a folder of frames) and point at the frames a person must look at. They do not need a
+reference. Every flag is a lead, not a verdict: open the frames before changing anything. The order to run them in, and the
+pass lines we use, are in `references/finished-film-gate.md`.
+
+## qa_video.py: is the file itself sound?
+
+```
+python scripts/qa_video.py FILM.mp4 --out DIR [--frames N] [--width W --height H] [--fps 30] [--intended intended.json]
+                           [--freeze-min 30] [--sheet-every 15] [--no-sheets] [--silent-ok]
+```
+Decodes every frame and the sound. Flags black, white, frozen runs (a still picture longer than `--freeze-min` frames),
+one-frame pops, flicker and decode errors; reports loudness (integrated LUFS, range, true peak), silences of 1.5 s or more,
+clipped samples, and where sound starts and ends. `--intended` lists holds, flashes and dissolves you meant, so they don't
+count. Writes `qa.md`, `qa.json` and contact sheets. Exit code 1 when anything is flagged outside an intended interval.
+
+## colour_check.py: any weird colours?
+
+```
+python scripts/colour_check.py FILM.mp4 --out DIR [--fps 3] [--z 3]
+```
+Measures every sampled frame against the film's OWN palette, so it needs no brand colours: neon (strongly saturated and
+bright pixels), rare hues (colours that hardly appear elsewhere in the film), white wash (glow or blown patches), colour
+cast (the frame's mean hue far from the film's), and grade jumps (inside a shot, or between two neighbouring shots). A
+frame is flagged when a measure is above an absolute floor AND 3 robust z-scores above the film's median. Writes
+`colour_<name>.md` with flagged ranges. A night scene or a deliberate colour change per act will show as a cast: decide by
+looking.
+
+## murk_check.py: any murky seconds?
+
+```
+python scripts/murk_check.py FILM.mp4 [--fps 2] [--mean 70] [--std 40]
+```
+A second is murky when it is dark AND flat at the same time (mean luma < 70 and contrast < 40, on 0-255). A dark shot with a
+lit subject passes. Prints frame 0's luma and contrast too. Exit code 1 when a murky second is found.
+
+## blank_scan.py: any empty shots?
+
+```
+python scripts/blank_scan.py FILM.mp4 [--step 5] [--rel 0.3] [--ignore 0.76,0.96]
+```
+Lists stretches whose picture detail falls below 0.3 times the film's median: a camera pointed at a bare wall, a missing
+subject, a set that did not load. The caption band is left out (`--ignore`), so captions over an empty shot don't hide
+it. Soft, deliberate moments (a fade, a sky) are listed too: look before fixing.
+
+## frame_grids.py: every frame, for looking at characters
+
+```
+python scripts/frame_grids.py FILM.mp4 [--shots shots.json | --integrity flags.json] [--only-characters] [--out DIR]
+                              [--cols 8 --rows 6 --cell 180]
+```
+Puts every frame into grids of 48, one grid set per shot (shots from a JSON, or found by cuts), with the frame number burned
+in. A per-frame checker's JSON (`--integrity`, format in the script's help) frames its hits in red and adds full-size flag
+grids. Use it for the frame-by-frame character pass: a limb through a face, a squeezed or stretched character, a part that
+detaches for two frames. Those last one or two frames and never show in a sheet every 10 frames.
+
+## look_report.py: how far is the film from a reference look?
+
+```
+python scripts/look_report.py FILM.mp4 [--reference ref.json] [--hit SECONDS | --timeline tl.json] [--name N] [--out DIR]
+python scripts/look_report.py --frames DIR [--fps 3] ...
+python scripts/look_report.py --build-reference ref.json --ref-films A.mp4 B.mp4 ... | --ref-frames DIR1 DIR2 ...
+```
+Samples at 3 fps, at 360x640, and writes one page of PASS / WARN / FAIL lines with the frames behind each: saturation, share
+of darks, a lit pool on the subject, vignette, number of places, cuts per 10 s, longest static set-up, share of shots with a
+camera move, how much of the frame the hit changes, depth layers, caption size and height, colour script (warm-cool shift
+per act), neon and white samples, and frame 0's subject size and contrast at 160 px wide. The built-in targets are medians
+of ten Shorts from the best-performing channel in our niche; `--build-reference` measures your own reference films the same
+way, and `--reference` then prints their medians and your gap beside each line. The hit is found automatically (largest
+changed area in 55-92 % of the film, inside a shot) unless you give `--hit` or a timeline event named hit, payoff, proof,
+spectacle or boom. Every line is a proxy: a WARN means "look at these frames".
+
+## pair_sheet.py: reference and ours, full size and at feed size
+
+```
+python scripts/pair_sheet.py REF.png OURS.png OUT.png [--label "round 3"] [--crop x0,y0,x1,y1 ...] [--size 1080x1920]
+```
+Both stills side by side at full size, the same pair at 160 px wide (how a phone feed shows a Short before anyone taps),
+and optional 2x crops. Judge the small pair first: a frame 0 that only reads at full size does not read in the feed.
+
+## speech_clearance.py: can the words be heard over the effects?
+
+```
+python scripts/speech_clearance.py --voice voice.wav --bed sfx.wav music.wav [ambience.wav] [--under 8] [--max-under 4]
+```
+Needs stems. In 200 ms steps, while the narrator is speaking, clearance = voice level minus everything else, both filtered
+to 300-4000 Hz. Prints the median, the worst moments and every stretch under 8 dB, in seconds and frames. Exit code 1 when
+more than 4 s of speech sits under 8 dB. Under about 6 dB a noise-like effect starts to cover consonants.
+
+## voice_over_bed.py: how loud is the bed under the voice, from a finished mix?
+
+```
+pip install -r requirements-audio.txt
+python scripts/voice_over_bed.py FILM.mp4 [MORE.mp4 ...]
+```
+Separates the finished mix into voice and everything else (demucs) and reports the voice's level over the bed during speech,
+plus the bed's loudness. No stems needed, so a reference film and yours are measured the same way. The best-performing
+channel in our niche sat at about 21 dB; we aim at 19-21 dB. Only compare numbers made by this script.
