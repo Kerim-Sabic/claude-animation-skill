@@ -1,17 +1,17 @@
 ---
 name: animation-quality
-description: Bring an animated video or shot up to the quality of a target look by measuring instead of guessing. Ranks where on screen our render differs most from a reference (or an approved earlier render), splits each difference into colour, placement, blur or shape, registers characters and sets on the reference's own pixels, measures shading, outline width, edge softness and limbs, solves flat surface colours through the renderer, keeps a change only when a full render proves it, and builds side-by-side review videos. Use it whenever someone asks to make an animation, cartoon, Short, shot or scene "look like the reference", "look better", "more 3D", "less cheap", or "perfect"; to compare two renders; to find out why a shot looks wrong; or to build a before/after or reference/ours comparison video. Works with any renderer (Remotion, Three.js, Blender, After Effects, game engines) because every tool reads plain video files and stills.
+description: Bring an animated video or shot up to the quality of a target look by measuring instead of guessing. Ranks where on screen our render differs most from a reference (or an approved earlier render), splits each difference into colour, placement, blur or shape, registers characters and sets on the reference's own pixels, measures shading, outline width, edge softness and limbs, solves flat surface colours through the renderer, keeps a change only when a full render proves it, builds side-by-side review videos, and checks a finished film end to end before it is published (file and loudness, weird colours, murky seconds, empty shots, every frame of every character, distance from a reference look, speech clearance) with a 100-point scorecard and the craft rules for vertical story Shorts. Use it whenever someone asks to make an animation, cartoon, Short, shot or scene "look like the reference", "look better", "more 3D", "less cheap", or "perfect"; to compare two renders; to find out why a shot looks wrong; to build a before/after or reference/ours comparison video; or to check, score or "QA" a finished cartoon, Short or animated video before posting it. Works with any renderer (Remotion, Three.js, Blender, After Effects, game engines) because every tool reads plain video files and stills.
 ---
 
 # animation-quality: measure, fix, prove
 
-This skill is a working method plus twelve measuring tools. It came out of a hundred rounds of rebuilding short
+This skill is a working method plus twenty tools: eleven that measure a shot against a reference, and nine that check a finished film before it goes out. It came out of a hundred rounds of rebuilding short
 cartoon clips frame for frame, where tuning by eye kept producing frames that "looked a bit better" while the real gap
 barely moved. What moved it was always the same loop: find where the difference is biggest, name its cause with a
 measurement, change one thing behind a knob, and keep it only if a full render proves it is closer.
 
 All tools are Python scripts in `scripts/` (paths below are relative to this skill's folder). They need Python 3.10+,
-`numpy`, `opencv-python`, and `ffmpeg` / `ffprobe` on the PATH. They read any video or still, so they work with any
+`numpy`, `opencv-python`, `scipy`, `Pillow`, and `ffmpeg` / `ffprobe` on the PATH (`voice_over_bed.py` also needs `requirements-audio.txt`). They read any video or still, so they work with any
 renderer. Every script prints its full usage with `-h`.
 
 ## 0. Rules
@@ -24,6 +24,8 @@ renderer. Every script prints its full usage with `-h`.
 - **The numbers rank the work; the person's eye decides.** Never call a shot "matched" or "approved". Only the person
   who asked closes it.
 - **Ask before paid steps** (voice, music or image generation, paid render farms) and before publishing anything.
+- **The builder never scores its own film.** A second agent or person runs the scorecard; builders run the automatic gate.
+- **One validated change per round.** A change stays only when a render proves it and someone looked at the frames.
 
 ## 1. Pick the job
 
@@ -34,6 +36,9 @@ renderer. Every script prints its full usage with `-h`.
 | a look for a new original shot (nothing frame-aligned) | The recipe's look-target path: property tools on both, compare numbers, never copy designs |
 | "did my change help?" | `diffmap.py ... --baseline` (section 3) |
 | a comparison video | `references/comparison-video.md` |
+| "is it ready to post?" / "QA this film" / "check it frame by frame" | `references/finished-film-gate.md`, then `references/scorecard.md` |
+| "score this Short" / "why did it lose viewers?" | `references/scorecard.md` (the opening rule first) and `references/shorts-craft.md` |
+| "make our Shorts hold viewers" / a new script or storyboard | `references/shorts-craft.md` |
 
 ## 2. Get the inputs right first
 
@@ -86,6 +91,20 @@ value. A small change in a region you did not touch is noise, not a gain or a lo
 | `panel_video.py` | A side-by-side video with label bars and every panel's audio as its own track |
 | `measurelib.py` | Shared helpers (not a command) |
 
+Finished-film checks (no reference needed; each flag is a lead to look at, not a verdict):
+
+| Tool | Answers |
+|---|---|
+| `qa_video.py` | Is the file sound? Black, frozen, popping or flickering frames, decode errors, loudness, true peak, silences |
+| `colour_check.py` | Any neon patch, colour outside the film's own palette, glow wash, colour cast or grade jump? |
+| `murk_check.py` | Any second that is dark and flat at once? |
+| `blank_scan.py` | Any stretch where the picture is nearly empty (a camera aimed at a bare wall)? |
+| `frame_grids.py` | Every frame in grids, one set per shot, for the frame-by-frame character pass |
+| `look_report.py` | How far is the film from a reference look: saturation, darks, places, holds, hit size, depth, captions, frame 0? |
+| `pair_sheet.py` | Reference and ours side by side at full size and at 160 px feed size |
+| `speech_clearance.py` | Where do effects or music sit on the narrator's words (from stems)? |
+| `voice_over_bed.py` | How loud is the bed under the voice, from a finished mix (optional, heavy)? |
+
 Every command, its options and how to read its output: `references/tools.md`.
 
 ## 5. Where to read more
@@ -95,6 +114,11 @@ Every command, its options and how to read its output: `references/tools.md`.
 - `references/tools.md`: every tool in detail.
 - `references/lessons.md`: the traps a hundred rounds ran into, grouped by topic.
 - `references/comparison-video.md`: the review package (videos, close-up sheet, short README).
+- `references/finished-film-gate.md`: the checks to run on a finished film, the pass lines, the frame-by-frame character
+  pass, and the defect words (CLIP, COLOUR, MURK, HOLD, CROP).
+- `references/scorecard.md`: the 100-point card, the hard rejects, and why the opening carries the pass rule.
+- `references/shorts-craft.md`: what holds viewers in a vertical animated story Short: frame 0, story shape, look targets,
+  pacing, the loop, characters, effects.
 
 ## 6. Report
 
